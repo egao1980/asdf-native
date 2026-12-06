@@ -27,7 +27,8 @@ For a component named `stb-cl`, in this order:
 The first match is loaded by its truename, so a distro library with the same
 soname can't take its place. Its directory goes onto
 `cffi:*foreign-library-directories*`, so the libraries it depends on resolve
-there too. `LD_LIBRARY_PATH` is never needed.
+there too, once it has opened: a library the dynamic linker refuses leaves the
+list as it was (0.3.3). `LD_LIBRARY_PATH` is never needed.
 
 The library loads again in every fresh image, but the fasls of the files after
 it stay valid: they recompile only when the library file is newer than them.
