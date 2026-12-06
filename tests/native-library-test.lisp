@@ -149,6 +149,55 @@
           (ok (null (an:native-library-loaded-path c))))
       (uiop:delete-directory-tree dir :validate t :if-does-not-exist :ignore))))
 
+(defun call-with-bad-library (component fn)
+  "FN gets a fresh directory holding a file named like COMPONENT that the
+dynamic linker refuses, exposed through COMPONENT's env override."
+  (let* ((dir (uiop:ensure-directory-pathname
+               (merge-pathnames (format nil "asdf-native-bad-~(~36R~)/" (random (expt 36 8)))
+                                (uiop:temporary-directory))))
+         (file (merge-pathnames (first (an:native-library-names component)) dir)))
+    (ensure-directories-exist dir)
+    (with-open-file (out file :direction :output :element-type '(unsigned-byte 8))
+      (write-sequence (make-array 64 :element-type '(unsigned-byte 8) :initial-element 7) out))
+    (unwind-protect
+         (with-env ((an:native-library-env component) (uiop:native-namestring dir))
+           (funcall fn (truename dir)))
+      (uiop:delete-directory-tree dir :validate t :if-does-not-exist :ignore))))
+
+(defun dir-count (dir)
+  (count dir cffi:*foreign-library-directories* :test #'equal))
+
+(deftest failed-load-keeps-foreign-library-directories
+  ;; Issue #7: a refused library must not leave its directory behind.
+  (testing "optional, new directory"
+    (let ((cffi:*foreign-library-directories* '()))
+      (call-with-bad-library
+       (lib "optional-lib")
+       (lambda (dir)
+         (ok (null (handler-bind ((warning #'muffle-warning))
+                     (an:load-native-library (lib "optional-lib")))))
+         (ok (zerop (dir-count dir)) "directory not retained")
+         (ok (null cffi:*foreign-library-directories*) "list unchanged")))))
+  (testing "required, new directory"
+    (let ((cffi:*foreign-library-directories* '()))
+      (call-with-bad-library
+       (lib "absent-lib")
+       (lambda (dir)
+         (ok (signals (an:load-native-library (lib "absent-lib"))
+                      'cffi:load-foreign-library-error))
+         (ok (zerop (dir-count dir)) "directory not retained")))))
+  (testing "directory registered before"
+    (dolist (name '("optional-lib" "absent-lib"))
+      (call-with-bad-library
+       (lib name)
+       (lambda (dir)
+         (let ((cffi:*foreign-library-directories* (list dir)))
+           (handler-case (handler-bind ((warning #'muffle-warning))
+                           (an:load-native-library (lib name)))
+             (cffi:load-foreign-library-error () nil))
+           (ok (equal (list dir) cffi:*foreign-library-directories*)
+               (format nil "~A: earlier directory kept, once" name))))))))
+
 (deftest not-found
   (let ((c (lib "absent-lib")))
     (ok (null (an:find-native-library c)))

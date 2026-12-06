@@ -220,10 +220,15 @@ would otherwise trap inside dlopen."
   (cffi:load-foreign-library designator))
 
 (defun %load-path (path)
+  "Open PATH with its directory on CFFI:*FOREIGN-LIBRARY-DIRECTORIES*; the
+directory stays there only once the open succeeded (issue #7)."
   (let ((dir (uiop:pathname-directory-pathname path)))
-    (pushnew dir cffi:*foreign-library-directories* :test #'equal))
-  (unless (%shared-object-loaded-p path)
-    (%open-library (uiop:native-namestring path))))
+    (let ((cffi:*foreign-library-directories*
+            (adjoin dir cffi:*foreign-library-directories* :test #'equal)))
+      (unless (%shared-object-loaded-p path)
+        (%open-library (uiop:native-namestring path))))
+    (pushnew dir cffi:*foreign-library-directories* :test #'equal)
+    path))
 
 (defun %load-from-system (lib)
   "Try each name through the dynamic linker's own search. → the name that
