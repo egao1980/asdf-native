@@ -1,5 +1,5 @@
 (defsystem "asdf-native"
-  :version "0.3.3"
+  :version "0.3.4"
   :description "ASDF component that loads a package's own native library by absolute path: env override, native/ (cl-repo overlay), lib/<os>-<arch>/ (checkout)"
   :author "Nikolai Matiushev"
   :license "MIT"

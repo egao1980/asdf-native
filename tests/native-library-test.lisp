@@ -125,6 +125,34 @@
       (ok (some (lambda (p) (search "(system search)" p)) (an:native-library-not-found-tried w))
           "the system search is listed as tried"))))
 
+(deftest wildcard-characters-in-directories
+  "#9: env and template values are native names, not CL namestrings."
+  (let* ((base (uiop:ensure-directory-pathname
+                (merge-pathnames (format nil "asdf-native-glob-~(~36R~)/" (random (expt 36 8)))
+                                 (uiop:temporary-directory))))
+         ;; `*' and `?' are not allowed in Windows file names.
+         (dir (uiop:parse-native-namestring
+               (concatenate 'string (uiop:native-namestring base) "lib[1]")
+               :ensure-directory t))
+         (c (lib "optional-lib"))
+         (file (merge-pathnames (first (an:native-library-names c)) dir)))
+    (ensure-directories-exist dir)
+    (with-open-file (out file :direction :output :element-type '(unsigned-byte 8))
+      (write-byte 0 out))
+    (unwind-protect
+         (progn
+           (with-env ("OPTIONAL_LIB_NATIVE" (uiop:native-namestring dir))
+             (ok (equal (truename file) (an:find-native-library c))
+                 "found through the env override"))
+           (with-env ("FLAVORED_NATIVE" "")
+             (with-env ("FLAVORDEMO" "c[1]*?")
+               (let ((first-dir (first (an:search-directories (lib "flavored")))))
+                 (ok (not (wild-pathname-p first-dir)) "template value is not a wildcard")
+                 (ok (equal (car (last (pathname-directory first-dir)))
+                            (format nil "~A-c[1]*?" (an:host-pair)))
+                     "template value kept as written")))))
+      (uiop:delete-directory-tree base :validate t :if-does-not-exist :ignore))))
+
 (deftest optional-found-but-unloadable
   ;; A file with the library's name that the dynamic linker refuses, as a CUDA
   ;; build is refused on a host without libcuda.
