@@ -169,7 +169,7 @@ referenced variable is unset or empty."
   (loop for template in templates
         for dir = (expand-directory-template template)
         when dir
-          collect (let ((d (uiop:ensure-directory-pathname dir)))
+          collect (let ((d (uiop:parse-native-namestring dir :ensure-directory t)))
                     (cond ((uiop:absolute-pathname-p d) d)
                           (root (merge-pathnames d root))
                           (t d)))))
@@ -180,7 +180,7 @@ then :FALLBACK-DIRECTORIES."
   (let ((env (uiop:getenv (native-library-env lib)))
         (root (asdf:system-source-directory (asdf:component-system lib))))
     (append (when (and env (plusp (length env)))
-              (list (uiop:ensure-directory-pathname env)))
+              (list (uiop:parse-native-namestring env :ensure-directory t)))
             (%expand-directories (slot-value lib 'directories) root)
             (when root
               (list (merge-pathnames "native/" root)
