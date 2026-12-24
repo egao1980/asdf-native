@@ -11,7 +11,7 @@
   :in-order-to ((test-op (test-op "asdf-native/tests"))))
 
 (defsystem "asdf-native/tests"
-  :depends-on ("asdf-native" "rove")
+  :depends-on ("asdf-native" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
